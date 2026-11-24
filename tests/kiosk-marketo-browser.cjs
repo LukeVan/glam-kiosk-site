@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const { chromium } = require(path.join(path.dirname(fs.realpathSync(process.argv[2])), 'index.js'));
+const grantTestAccess = require('./kiosk-test-access.cjs');
 
 const mockLibrary = `
 window.__marketo = { submissions: 0, forms: [], options: null };
@@ -94,6 +95,7 @@ window.MktoForms2 = {
     page.on('pageerror', (error) => errors.push(error.stack));
 
     await page.goto('http://localhost:3017/drafts/kiosk-settings.html');
+    await grantTestAccess(page);
     const capture = page.getByLabel('Lead capture', { exact: true });
     await capture.selectOption('marketo');
     await page.getByText('Lead capture setting saved on this browser.', { exact: false }).waitFor();
