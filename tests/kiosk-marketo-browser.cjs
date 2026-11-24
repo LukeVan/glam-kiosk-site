@@ -3,6 +3,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const { chromium } = require(path.join(path.dirname(fs.realpathSync(process.argv[2])), 'index.js'));
 const grantTestAccess = require('./kiosk-test-access.cjs');
+const addTestFixture = require('./kiosk-test-fixture.cjs');
 
 const mockLibrary = `
 window.__marketo = { submissions: 0, forms: [], options: null };
@@ -58,6 +59,7 @@ window.MktoForms2 = {
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   try {
     const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+    await addTestFixture(context, 'http://localhost:3017');
     const requests = [];
     let failProgram = false;
     await context.route('https://engage.adobe.com/**', (route) => {
