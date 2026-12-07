@@ -12,8 +12,8 @@ import {
 import copy from './copy.js';
 import { createPrintRequest, createPreparation } from './fulfillment.js';
 import {
-  APPEARANCE_KEY, GRAPH_VIEW_KEY, LEAD_CAPTURE_KEY, SETTINGS_KEY, blobURL,
-  loadAppearance, loadGraphView, loadLeadCapture, loadSettings,
+  APPEARANCE_KEY, GRAPH_VIEW_KEY, LEAD_CAPTURE_KEY, MARKETO_EVENT_KEY, SETTINGS_KEY, blobURL,
+  loadAppearance, loadGraphView, loadLeadCapture, loadMarketoEvent, loadSettings,
 } from '../../scripts/kiosk-settings.js';
 import { loadCSS } from '../../scripts/aem.js';
 import { darkLockup, darkNameLens } from './dark-artwork.js';
@@ -71,12 +71,14 @@ async function startKiosk(block, authoredMode) {
   let boothSettings;
   let appearance;
   let graphView;
+  let marketoEvent;
   try {
     api = createAzureAPI(createAPI({ ...config, mode: 'demo' }), window.localStorage)
       || (config.mode === 'demo' ? createOfflineDemoAPI() : createAPI(config));
     if (api.source === 'azure') boothSettings = api.settings();
     const defaultIntake = boothSettings?.formType || (config.intakeEnabled ? 'marketo' : 'none');
     config.intakeEnabled = loadLeadCapture(window.localStorage, defaultIntake) === 'marketo';
+    if (config.intakeEnabled) marketoEvent = loadMarketoEvent(window.localStorage);
     appearance = loadAppearance(window.localStorage, boothSettings?.appearance || 'dark');
     graphView = loadGraphView(window.localStorage);
   } catch (error) {
@@ -662,42 +664,48 @@ async function startKiosk(block, authoredMode) {
       intakeStatus = element('p', text().intakeLoading, 'kiosk-intake-note');
       intakeStatus.setAttribute('role', 'status');
       content.append(wrapper, intakeStatus);
-      import('./marketo.js').then(({ default: mountMarketo }) => mountMarketo(wrapper, {
-        eventId: api.eventId || '',
-        signal,
-        consent: () => checkbox.checked,
-        onSubmitting: () => {
-          submitting = true;
-          print.disabled = true;
-          checkbox.disabled = true;
-          intakeStatus.textContent = text().intakeSubmitting;
-          const submissionTimer = setTimeout(() => {
-            intakeStatus.textContent = text().intakeUnconfirmed;
-            intakeStatus.setAttribute('role', 'alert');
-          }, 30000);
-          signal.addEventListener('abort', () => clearTimeout(submissionTimer), { once: true });
-        },
-        onSuccess: (values) => {
-          const first = typeof values?.FirstName === 'string' ? values.FirstName.trim() : '';
-          const last = typeof values?.LastName === 'string' ? values.LastName.trim() : '';
-          const email = typeof values?.Email === 'string' ? values.Email : '';
-          const name = (`${first} ${last}`.trim() || email.split('@')[0] || 'Guest').slice(0, 80);
-          move('portraits', { name });
-        },
-      })).then((instance) => {
-        if (signal.aborted) return;
-        marketo = instance;
+      if (!marketoEvent) {
         wrapper.removeAttribute('aria-busy');
-        intakeStatus.textContent = '';
-        print.disabled = !checkbox.checked;
-      }).catch((error) => {
-        if (error.name === 'AbortError') return;
-        if (signal.aborted) return;
-        wrapper.replaceChildren();
-        wrapper.removeAttribute('aria-busy');
-        intakeStatus.textContent = text().intakeBlocked;
+        intakeStatus.textContent = text().intakeEventMissing;
         intakeStatus.setAttribute('role', 'alert');
-      });
+      } else {
+        import('./marketo.js').then(({ default: mountMarketo }) => mountMarketo(wrapper, {
+          eventId: marketoEvent,
+          signal,
+          consent: () => checkbox.checked,
+          onSubmitting: () => {
+            submitting = true;
+            print.disabled = true;
+            checkbox.disabled = true;
+            intakeStatus.textContent = text().intakeSubmitting;
+            const submissionTimer = setTimeout(() => {
+              intakeStatus.textContent = text().intakeUnconfirmed;
+              intakeStatus.setAttribute('role', 'alert');
+            }, 30000);
+            signal.addEventListener('abort', () => clearTimeout(submissionTimer), { once: true });
+          },
+          onSuccess: (values) => {
+            const first = typeof values?.FirstName === 'string' ? values.FirstName.trim() : '';
+            const last = typeof values?.LastName === 'string' ? values.LastName.trim() : '';
+            const email = typeof values?.Email === 'string' ? values.Email : '';
+            const name = (`${first} ${last}`.trim() || email.split('@')[0] || 'Guest').slice(0, 80);
+            move('portraits', { name });
+          },
+        })).then((instance) => {
+          if (signal.aborted) return;
+          marketo = instance;
+          wrapper.removeAttribute('aria-busy');
+          intakeStatus.textContent = '';
+          print.disabled = !checkbox.checked;
+        }).catch((error) => {
+          if (error.name === 'AbortError') return;
+          if (signal.aborted) return;
+          wrapper.replaceChildren();
+          wrapper.removeAttribute('aria-busy');
+          intakeStatus.textContent = text().intakeBlocked;
+          intakeStatus.setAttribute('role', 'alert');
+        });
+      }
     }
     content.append(consentItems, legal, label, actions);
     panel.append(hero, content);
@@ -1641,7 +1649,7 @@ async function startKiosk(block, authoredMode) {
     if (stage) move(stage === 'banners' && state.printRequest ? 'ending' : stage);
   });
   window.addEventListener('storage', (event) => {
-    if (event.key === LEAD_CAPTURE_KEY) {
+    if (event.key === LEAD_CAPTURE_KEY || event.key === MARKETO_EVENT_KEY) {
       controller?.abort();
       clearTimeout(timer);
       fail(new Error(text().boothChanged));

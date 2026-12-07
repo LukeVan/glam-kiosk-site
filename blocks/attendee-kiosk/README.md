@@ -670,10 +670,13 @@ browser, even when Azure access has not been configured. It defaults to off for
 offline demos; an existing Azure `formType` remains the fallback until an
 independent preference is set. Changing the setting requires reloading the kiosk
 before the next attendee. Clearing booth settings also clears this preference.
+Select **Marketo event ID** (`SK261214` or `NR270110`) in booth settings; it is
+saved independently of the Azure event and requires no SAS. No event is selected
+by default, and registration is blocked until staff select one and reload the kiosk.
 When enabled, the form loads Adobe's Marketo library and base form 2277, submits
-as program 4040 using munchkin ID 360-KCI-804, and attributes the configured booth
-event ID and `LOREAL` activation. With no Azure event configured, the event ID is
-blank. Existing native Marketo validation and success confirmation apply.
+as program 4040 using munchkin ID 360-KCI-804, and sends the selected Marketo
+event ID and `LORNR` activation. Existing native Marketo validation and success
+confirmation apply.
 Real CRM delivery and the hosted-browser success callback require owner
 validation; no synthetic browser test submits a lead.
 The current public form supplies first name, last name, email and country; its

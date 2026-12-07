@@ -1,7 +1,10 @@
+import { MARKETO_EVENT_IDS } from '../../scripts/kiosk-settings.js';
+
 const DOMAIN = 'https://engage.adobe.com';
 const MUNCHKIN_ID = '360-KCI-804';
 const BASE_FORM_ID = 2277;
 const PROGRAM_FORM_ID = 4040;
+const ACTIVATION_ID = 'LORNR';
 const FIELDS = new Set(['FirstName', 'LastName', 'Email', 'Company', 'mktoFormsCompany', 'Country']);
 let callbackSequence = 0;
 let libraryPromise;
@@ -100,6 +103,7 @@ function relaxHiddenRequirements(value) {
 export default async function mountMarketo(container, {
   eventId, signal, consent, onSubmitting, onSuccess,
 }) {
+  if (!MARKETO_EVENT_IDS.includes(eventId)) throw new Error('Choose a valid Marketo event in booth settings.');
   const [forms, spec] = await Promise.all([
     library(), formSpec(BASE_FORM_ID, signal), formSpec(PROGRAM_FORM_ID, signal),
   ]);
@@ -187,7 +191,7 @@ export default async function mountMarketo(container, {
   form.render();
   const rendered = form.getFormElem()?.[0];
   if (!rendered || !container.contains(rendered)) throw new Error('Marketo form was not rendered.');
-  const attribution = { pmOnsiteCampaignId: eventId || '', pmRetouchCampaignId: 'LOREAL' };
+  const attribution = { pmOnsiteCampaignId: eventId, pmRetouchCampaignId: ACTIVATION_ID };
   const missing = Object.fromEntries(Object.entries(attribution)
     .filter(([name]) => !rendered.querySelector(`[name="${name}"]`)));
   if (Object.keys(missing).length) form.addHiddenFields(missing);

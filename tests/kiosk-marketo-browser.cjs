@@ -104,6 +104,14 @@ window.MktoForms2 = {
     assert.equal(await page.evaluate(() => localStorage.getItem('glam-kiosk-lead-capture-v1')), 'marketo');
     assert.equal(await page.evaluate(() => localStorage.getItem('glam-kiosk-booth-v1')), null);
     await page.goto('http://localhost:3017/drafts/attendee-kiosk.html');
+    await page.getByRole('alert').filter({ hasText: 'Choose a Marketo event ID' }).waitFor();
+    assert.equal(requests.length, 0, 'No Marketo form is loaded without a selected event');
+    assert.equal(await page.getByRole('button', { name: 'Submit', exact: true }).isDisabled(), true);
+    await page.goto('http://localhost:3017/drafts/kiosk-settings.html');
+    const marketoEvent = page.getByLabel('Marketo event ID');
+    await marketoEvent.selectOption('SK261214');
+    assert.equal(await page.evaluate(() => localStorage.getItem('glam-kiosk-marketo-event-v1')), 'SK261214');
+    await page.goto('http://localhost:3017/drafts/attendee-kiosk.html');
     const wrapper = page.locator('.kiosk-marketo-form');
     await wrapper.locator('[name="FirstName"]').waitFor({ state: 'visible' });
     await page.waitForFunction(() => !document.querySelector('.kiosk-marketo-form').hasAttribute('aria-busy'));
@@ -124,8 +132,8 @@ window.MktoForms2 = {
     assert.equal(first.spec.ProcessOptions.knownLead.template, '');
     assert.equal(first.spec.rows[0][0].IsRequired, false);
     assert.equal(first.spec.rows[0][1].IsRequired, true);
-    assert.equal(first.values.pmOnsiteCampaignId, '');
-    assert.equal(first.values.pmRetouchCampaignId, 'LOREAL');
+    assert.equal(first.values.pmOnsiteCampaignId, 'SK261214');
+    assert.equal(first.values.pmRetouchCampaignId, 'LORNR');
     assert.equal(first.pref.program.poi, 'LOREAL');
     assert.equal(first.pref.form.template, 'form_4040');
     const button = page.getByRole('button', { name: 'Submit', exact: true });
@@ -196,8 +204,30 @@ window.MktoForms2 = {
     await page.reload();
     await page.waitForFunction(() => !document.querySelector('.kiosk-marketo-form')?.hasAttribute('aria-busy')
       && !!document.querySelector('.kiosk-marketo-form [name="FirstName"]'));
-    assert.equal(await page.evaluate(() => window.__marketo.forms[0].vals().pmOnsiteCampaignId), 'EventABC');
-    assert.equal(await page.evaluate(() => window.__marketo.forms[0].vals().pmRetouchCampaignId), 'LOREAL');
+    assert.equal(await page.evaluate(() => window.__marketo.forms[0].vals().pmOnsiteCampaignId), 'SK261214');
+    assert.equal(await page.evaluate(() => window.__marketo.forms[0].vals().pmRetouchCampaignId), 'LORNR');
+    await page.goto('http://localhost:3017/drafts/kiosk-settings.html');
+    await marketoEvent.selectOption('NR270110');
+    await page.goto('http://localhost:3017/drafts/attendee-kiosk.html');
+    await page.waitForFunction(() => !document.querySelector('.kiosk-marketo-form')?.hasAttribute('aria-busy')
+      && !!document.querySelector('.kiosk-marketo-form [name="FirstName"]'));
+    assert.equal(await page.evaluate(() => window.__marketo.forms[0].vals().pmOnsiteCampaignId), 'NR270110');
+    assert.equal(await page.evaluate(() => window.__marketo.forms[0].vals().pmRetouchCampaignId), 'LORNR');
+    const settingsPage = await context.newPage();
+    await settingsPage.goto('http://localhost:3017/drafts/kiosk-settings.html');
+    assert.equal(await settingsPage.getByLabel('Marketo event ID').inputValue(), 'NR270110');
+    await settingsPage.getByLabel('Marketo event ID').selectOption('SK261214');
+    await page.getByText('Booth settings changed', { exact: false }).waitFor();
+    assert.equal(await page.locator('.kiosk-panel-portraits').count(), 0, 'Event changes must interrupt the active kiosk');
+    const invalidRejected = await settingsPage.evaluate(async () => {
+      const { saveMarketoEvent, loadMarketoEvent } = await import('/scripts/kiosk-settings.js');
+      try { saveMarketoEvent(localStorage, 'UNKNOWN'); } catch { return loadMarketoEvent(localStorage) === 'SK261214'; }
+      return false;
+    });
+    assert(invalidRejected, 'Unknown event IDs must be rejected without changing the saved selection');
+    await settingsPage.getByLabel('Marketo event ID').selectOption('');
+    assert.equal(await settingsPage.evaluate(() => localStorage.getItem('glam-kiosk-marketo-event-v1')), null);
+    await settingsPage.close();
     assert(requests.every((request) => request.method === 'GET'));
     assert.deepEqual(errors, []);
     console.log('Marketo: independent setting, offline opt-in/out, mocked base/program attribution, no prefill leakage, consent, confirmed success, name continuity, reset isolation and unavailable form passed.');

@@ -36,6 +36,7 @@ const fields = ['FirstName', 'LastName', 'Email', 'Country'];
         await page.goto(`${baseURL}/max2026.html`);
         await page.evaluate(async (theme) => {
           localStorage.setItem('glam-kiosk-lead-capture-v1', 'marketo');
+          localStorage.setItem('glam-kiosk-marketo-event-v1', 'SK261214');
           localStorage.setItem('glam-kiosk-appearance-v1', theme);
           const response = await fetch('/blocks/attendee-kiosk/access-gate.js');
           if (response.ok) {
@@ -52,6 +53,16 @@ const fields = ['FirstName', 'LastName', 'Email', 'Country'];
         }, null, { timeout: 40000 });
         await wrapper.locator('[name="FirstName"]').waitFor({ state: 'visible' });
         await page.waitForTimeout(1000);
+        const attribution = await page.evaluate(() => {
+          const element = document.querySelector('.kiosk-marketo-form form');
+          const form = window.MktoForms2.allForms().find((item) => item.getFormElem()?.[0] === element);
+          const values = form.vals();
+          return {
+            event: values.pmOnsiteCampaignId,
+            activation: values.pmRetouchCampaignId,
+          };
+        });
+        assert.deepEqual(attribution, { event: 'SK261214', activation: 'LORNR' });
         const names = await wrapper.locator('input:not([type="hidden"]), select, textarea')
           .evaluateAll((nodes) => nodes.filter((node) => node.getClientRects().length)
             .map((node) => node.name));
