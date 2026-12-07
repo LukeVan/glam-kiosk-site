@@ -560,9 +560,14 @@ Brand ranking counts each latest filtered journey once, including unknown choice
 in the percentage denominator. Reset/interrupted journeys are separate filters.
 CSV exports include report scope, incomplete status, UTC milestones and null
 observations. Duration rows exclude resumed/clock-anomalous journeys.
-Each refresh lists at most 20 pages/10,000 snapshot blobs and downloads at most
-500 latest journeys with four bounded requests in parallel; errors/caps are
-prominently **INCOMPLETE / CAPPED**, never described as event-wide statistics.
+Each refresh follows every listing continuation page and downloads the latest
+revision of every recorded event journey, without a journey or listing-count cap.
+Listing pages contain up to 500 blobs each; this is a page size, not a report limit.
+Downloads remain limited to four concurrent requests, with per-response size and
+timeout protections. Listing/read failures are prominently **INCOMPLETE**, never
+described as event-wide statistics. Larger events can take longer to load.
+The separate 500-journey browser outbox limit applies only to unsent telemetry,
+not the recorded event history or analytics report.
 
 Offline checks: `node --experimental-default-type=module tests/kiosk-telemetry.mjs`;
 `tests/kiosk-telemetry-browser.cjs`, `tests/kiosk-telemetry-failures-browser.cjs`,
