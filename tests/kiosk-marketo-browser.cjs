@@ -32,6 +32,9 @@ window.MktoForms2 = {
       onValidate(fn) { validate = fn; }, onSubmit(fn) { submit = fn; }, onSuccess(fn) { success = fn; },
       submittable(value) { allowed = value; },
       render() {
+        const campaign = document.createElement('input');
+        campaign.type = 'hidden'; campaign.name = 'mktoProductionCampaignId';
+        campaign.value = '{{my.SFDC Campaign ID}}'; element.append(campaign);
         for (const name of ['FirstName', 'LastName', 'Email', 'Company', 'Country', 'Phone']) {
           const row = document.createElement('div'); row.className = 'mktoFormRow';
           const label = document.createElement('label'); label.className = 'mktoLabel'; label.textContent = name;
@@ -134,6 +137,7 @@ window.MktoForms2 = {
     assert.equal(first.spec.rows[0][1].IsRequired, true);
     assert.equal(first.values.pmOnsiteCampaignId, 'SK261214');
     assert.equal(first.values.pmRetouchCampaignId, 'LORNR');
+    assert.equal(first.values.mktoProductionCampaignId, '701WQ00002H1EuCYAV');
     assert.equal(first.pref.program.poi, 'LOREAL');
     assert.equal(first.pref.form.template, 'form_4040');
     const button = page.getByRole('button', { name: 'Submit', exact: true });
@@ -213,6 +217,7 @@ window.MktoForms2 = {
       && !!document.querySelector('.kiosk-marketo-form [name="FirstName"]'));
     assert.equal(await page.evaluate(() => window.__marketo.forms[0].vals().pmOnsiteCampaignId), 'NR270110');
     assert.equal(await page.evaluate(() => window.__marketo.forms[0].vals().pmRetouchCampaignId), 'LORNR');
+    assert.equal(await page.evaluate(() => window.__marketo.forms[0].vals().mktoProductionCampaignId), '{{my.SFDC Campaign ID}}');
     const settingsPage = await context.newPage();
     await settingsPage.goto('http://localhost:3017/drafts/kiosk-settings.html');
     assert.equal(await settingsPage.getByLabel('Marketo event ID').inputValue(), 'NR270110');

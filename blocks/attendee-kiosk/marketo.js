@@ -5,6 +5,7 @@ const MUNCHKIN_ID = '360-KCI-804';
 const BASE_FORM_ID = 2277;
 const PROGRAM_FORM_ID = 4040;
 const ACTIVATION_ID = 'LORNR';
+const SK_PRODUCTION_CAMPAIGN_ID = '701WQ00002H1EuCYAV';
 const FIELDS = new Set(['FirstName', 'LastName', 'Email', 'Company', 'mktoFormsCompany', 'Country']);
 let callbackSequence = 0;
 let libraryPromise;
@@ -191,7 +192,11 @@ export default async function mountMarketo(container, {
   form.render();
   const rendered = form.getFormElem()?.[0];
   if (!rendered || !container.contains(rendered)) throw new Error('Marketo form was not rendered.');
-  const attribution = { pmOnsiteCampaignId: eventId, pmRetouchCampaignId: ACTIVATION_ID };
+  const attribution = {
+    pmOnsiteCampaignId: eventId,
+    pmRetouchCampaignId: ACTIVATION_ID,
+    ...(eventId === 'SK261214' && { mktoProductionCampaignId: SK_PRODUCTION_CAMPAIGN_ID }),
+  };
   const missing = Object.fromEntries(Object.entries(attribution)
     .filter(([name]) => !rendered.querySelector(`[name="${name}"]`)));
   if (Object.keys(missing).length) form.addHiddenFields(missing);

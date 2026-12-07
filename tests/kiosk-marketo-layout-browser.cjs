@@ -60,9 +60,12 @@ const fields = ['FirstName', 'LastName', 'Email', 'Country'];
           return {
             event: values.pmOnsiteCampaignId,
             activation: values.pmRetouchCampaignId,
+            productionCampaign: values.mktoProductionCampaignId,
           };
         });
-        assert.deepEqual(attribution, { event: 'SK261214', activation: 'LORNR' });
+        assert.deepEqual(attribution, {
+          event: 'SK261214', activation: 'LORNR', productionCampaign: '701WQ00002H1EuCYAV',
+        });
         const names = await wrapper.locator('input:not([type="hidden"]), select, textarea')
           .evaluateAll((nodes) => nodes.filter((node) => node.getClientRects().length)
             .map((node) => node.name));

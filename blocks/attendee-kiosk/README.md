@@ -677,6 +677,8 @@ When enabled, the form loads Adobe's Marketo library and base form 2277, submits
 as program 4040 using munchkin ID 360-KCI-804, and sends the selected Marketo
 event ID and `LORNR` activation. Existing native Marketo validation and success
 confirmation apply.
+For `SK261214`, the production campaign field is set to `701WQ00002H1EuCYAV`;
+the Marketo owner must confirm that this field routes the submission as intended.
 Real CRM delivery and the hosted-browser success callback require owner
 validation; no synthetic browser test submits a lead.
 The current public form supplies first name, last name, email and country; its
