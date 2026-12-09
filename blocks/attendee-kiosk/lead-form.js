@@ -21,6 +21,7 @@ export default function mountLeadForm(container, {
   form.className = 'mktoForm';
   form.noValidate = true;
   const group = document.createElement('fieldset');
+  group.className = 'kiosk-lead-fields';
   const fields = {};
   const add = (key, label, control, attributes) => {
     const row = document.createElement('div');

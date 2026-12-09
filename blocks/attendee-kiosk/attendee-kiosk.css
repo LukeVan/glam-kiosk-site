@@ -2510,6 +2510,12 @@ body:has(> main > .section:only-child .attendee-kiosk) main > .section {
     column-gap: 12px;
   }
 
+  .attendee-kiosk .kiosk-marketo-form fieldset.kiosk-lead-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+  }
+
   .attendee-kiosk .kiosk-welcome-with-marketo {
     width: min(720px, 90%);
   }
