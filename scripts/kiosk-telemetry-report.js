@@ -1,9 +1,6 @@
 import { validSnapshot, TELEMETRY_BRANDS } from './kiosk-telemetry.js';
 import { telemetryFetch, telemetryURL } from './kiosk-telemetry-config.js';
 
-export const MAX_REPORT_JOURNEYS = 500;
-const MAX_LISTED_BLOBS = 10000;
-
 export function latestJourneys(snapshots) {
   const latest = new Map();
   snapshots.filter(validSnapshot).forEach((item) => {
@@ -101,7 +98,6 @@ export async function readTelemetryReport(credentials, eventId, {
   let listed = 0;
   let incomplete = false;
   const snapshots = [];
-  let pages = 0;
   const acceptEntry = (entry) => {
     listed += 1;
     const name = entry.textContent;
@@ -130,7 +126,6 @@ export async function readTelemetryReport(credentials, eventId, {
   };
   try {
     do {
-      pages += 1;
       const url = new URL(credentials.read);
       url.searchParams.set('restype', 'container');
       url.searchParams.set('comp', 'list');
@@ -150,11 +145,9 @@ export async function readTelemetryReport(credentials, eventId, {
       marker = doc.querySelector('NextMarker').textContent;
       if (marker && markers.has(marker)) throw new Error('listing_repeated');
       markers.add(marker);
-      if ((listed >= MAX_LISTED_BLOBS || pages >= 20) && marker) { incomplete = true; break; }
     } while (marker);
   } catch { incomplete = true; }
-  const records = [...candidates.values()].slice(0, MAX_REPORT_JOURNEYS);
-  if (candidates.size > records.length) incomplete = true;
+  const records = [...candidates.values()];
   for (let index = 0; index < records.length; index += 4) {
     // At most four bounded downloads at a time; the dashboard never polls automatically.
     // eslint-disable-next-line no-await-in-loop

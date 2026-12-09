@@ -95,6 +95,7 @@ export default function decorate(block) {
   const intake = field('Lead capture', node('select'));
   intake.append(new Option('None / separate handheld scanners', 'none'));
   intake.append(new Option('Marketo registration', 'marketo'));
+  intake.append(new Option('Attendee list (saved to telemetry storage)', 'list'));
   const marketoEvent = field('Marketo event ID', node('select'));
   marketoEvent.append(new Option('Choose a Marketo event', ''));
   MARKETO_EVENT_IDS.forEach((id) => marketoEvent.append(new Option(id, id)));

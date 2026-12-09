@@ -560,9 +560,14 @@ Brand ranking counts each latest filtered journey once, including unknown choice
 in the percentage denominator. Reset/interrupted journeys are separate filters.
 CSV exports include report scope, incomplete status, UTC milestones and null
 observations. Duration rows exclude resumed/clock-anomalous journeys.
-Each refresh lists at most 20 pages/10,000 snapshot blobs and downloads at most
-500 latest journeys with four bounded requests in parallel; errors/caps are
-prominently **INCOMPLETE / CAPPED**, never described as event-wide statistics.
+Each refresh follows every listing continuation page and downloads the latest
+revision of every recorded event journey, without a journey or listing-count cap.
+Listing pages contain up to 500 blobs each; this is a page size, not a report limit.
+Downloads remain limited to four concurrent requests, with per-response size and
+timeout protections. Listing/read failures are prominently **INCOMPLETE**, never
+described as event-wide statistics. Larger events can take longer to load.
+The separate 500-journey browser outbox limit applies only to unsent telemetry,
+not the recorded event history or analytics report.
 
 Offline checks: `node --experimental-default-type=module tests/kiosk-telemetry.mjs`;
 `tests/kiosk-telemetry-browser.cjs`, `tests/kiosk-telemetry-failures-browser.cjs`,
@@ -673,19 +678,36 @@ before the next attendee. Clearing booth settings also clears this preference.
 Select **Marketo event ID** (`SK261214` or `NR270110`) in booth settings; it is
 saved independently of the Azure event and requires no SAS. No event is selected
 by default, and registration is blocked until staff select one and reload the kiosk.
-When enabled, the form loads Adobe's Marketo library and base form 2277, submits
-as program 4040 using munchkin ID 360-KCI-804, and sends the selected Marketo
-event ID and `LORNR` activation. Existing native Marketo validation and success
-confirmation apply.
+When enabled, the form loads `https://601-UNB-084.mktoweb.com/js/forms2/js/forms2.min.js`
+and calls `MktoForms2.loadForm` directly for form 1004 (munchkin ID 601-UNB-084),
+matching the owner-supplied embed. The kiosk sets `mktoOnsiteCampaignId` to the
+selected event ID and `mktoRetouchCampaignId` to `LORNR`. Forms 2 owns generated
+submission metadata. The kiosk does not set opt-in or consent-notice fields, the
+production campaign ID, or product-of-interest; form 1004's own configuration
+supplies those, and the consent policy and privacy URL await owner direction.
+The kiosk neither hides nor relaxes form 1004 fields, because its schema has not
+been verified. Existing native validation and success confirmation apply.
 Real CRM delivery and the hosted-browser success callback require owner
 validation; no synthetic browser test submits a lead.
-The current public form supplies first name, last name, email and country; its
-original kiosk template hides company, and neither current public form spec
-provides a company field.
-Total block assets are about 8 MB.
+Form 1004's field layout has not been inspected; verify it visually before the event.
 
 The kiosk author must publish corresponding DA.live content at the agreed page
 path after owner approval. No DA.live page has been created or published.
+
+### Attendee list capture
+
+Booth settings → **Lead capture** → "Attendee list" shows a consent-gated form
+(first name, last name, email, country) instead of Marketo. It needs the booth
+event ID and the telemetry upload/read credentials already imported on the
+station; otherwise it shows an unavailable message and does not advance. Each
+lead is one create-only blob, `<eventId>/leads/<uuid>.json`, in the
+`meow-glam-telemetry` container:
+`{version, id, eventId, stationId, language, createdAt, firstName, lastName, email, country}`.
+Retries reuse the UUID, so they cannot duplicate. To collect the list at event
+end, list the `<eventId>/leads/` prefix with the read SAS and read each blob.
+The telemetry dashboard ignores this prefix. This stores attendee personal data,
+so the owner must confirm consent wording and retention. Covered by
+`node tests/kiosk-leads.mjs` (no browser test of the form UI yet).
 
 ## Runtime config and production gates
 
@@ -740,7 +762,7 @@ session cookie's cross-site attributes and an approved embedded-auth flow for
 the target browsers. Do not repeatedly append tokens to redirected URLs, proxy
 credentials through the kiosk, or weaken browser privacy controls.
 FFCPE/Graph hosted URL is not supplied. Neither external app is implemented here.
-The source Marketo base/program IDs are 2277/4040 and its native `onSuccess`
+The legacy source Marketo IDs were 2277/4040; the hosted kiosk now targets form 1004, and the native `onSuccess`
 handler advances the original UI, but CRM submission, attribution and privacy
 behavior require live owner validation before any adapter is enabled.
 

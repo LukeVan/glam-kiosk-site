@@ -200,7 +200,7 @@ export default function decorate(block) {
     filtered = filterJourneys(source.snapshots, applied);
     const summary = summarizeJourneys(filtered);
     status.dataset.state = source.incomplete ? 'warning' : 'success';
-    status.textContent = `${source.incomplete ? 'INCOMPLETE / CAPPED SNAPSHOT — not event-wide statistics.' : 'Complete fetched snapshot.'} Event: ${applied.eventId}. Timezone: ${applied.timeZone}. Journey start window UTC: ${applied.start || 'unbounded'} → ${applied.end || 'unbounded'}. Event day: ${applied.day || 'all'}. Station: ${applied.station || 'all'}. Tests: ${applied.includeTests ? 'included' : 'excluded'}. Outcome: ${applied.outcome || 'all'}. ${filtered.length} journeys; ${source.snapshots.length}/${source.candidates} candidate journeys read; ${source.listed} snapshot blobs listed. Reloaded/cross-document or anomalous timings are excluded from duration samples, not counted as zero.`;
+    status.textContent = `${source.incomplete ? 'INCOMPLETE SNAPSHOT — not event-wide statistics.' : 'Complete fetched snapshot.'} Event: ${applied.eventId}. Timezone: ${applied.timeZone}. Journey start window UTC: ${applied.start || 'unbounded'} → ${applied.end || 'unbounded'}. Event day: ${applied.day || 'all'}. Station: ${applied.station || 'all'}. Tests: ${applied.includeTests ? 'included' : 'excluded'}. Outcome: ${applied.outcome || 'all'}. ${filtered.length} journeys; ${source.snapshots.length}/${source.candidates} candidate journeys read; ${source.listed} snapshot blobs listed. Reloaded/cross-document or anomalous timings are excluded from duration samples, not counted as zero.`;
     scope.replaceChildren(
       node('span', applied.eventId, 'telemetry-event'),
       node('span', applied.timeZone),
@@ -322,8 +322,8 @@ export default function decorate(block) {
       if (credentials.status !== 'ready') throw new Error('Telemetry access is not configured, invalid or expired. Update it in booth settings.');
       filters();
       status.dataset.state = 'loading';
-      status.textContent = 'Reading a bounded snapshot from private telemetry storage…';
-      empty('Gathering your event insights', 'Loading a bounded snapshot. You can continue using the kiosks; this report never polls automatically.');
+      status.textContent = 'Reading all event journeys from private telemetry storage…';
+      empty('Gathering your event insights', 'Loading all recorded event journeys. Larger events can take longer. You can continue using the kiosks; this report never polls automatically.');
       source = await readTelemetryReport(credentials, settingsValue.eventId);
       fetchedAt = new Date();
       render();

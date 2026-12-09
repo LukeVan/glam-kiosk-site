@@ -25,7 +25,7 @@ const fields = ['FirstName', 'LastName', 'Email', 'Country'];
         await context.route('**/*', (route) => {
           const request = route.request();
           if (request.method() !== 'GET') {
-            if (new URL(request.url()).hostname === 'engage.adobe.com') submissions.push(request.url());
+            if (new URL(request.url()).hostname === '601-unb-084.mktoweb.com') submissions.push(request.url());
             return route.abort();
           }
           return route.continue();
@@ -58,11 +58,13 @@ const fields = ['FirstName', 'LastName', 'Email', 'Country'];
           const form = window.MktoForms2.allForms().find((item) => item.getFormElem()?.[0] === element);
           const values = form.vals();
           return {
-            event: values.pmOnsiteCampaignId,
-            activation: values.pmRetouchCampaignId,
+            event: values.mktoOnsiteCampaignId,
+            activation: values.mktoRetouchCampaignId,
           };
         });
-        assert.deepEqual(attribution, { event: 'SK261214', activation: 'LORNR' });
+        assert.deepEqual(attribution, {
+          event: 'SK261214', activation: 'LORNR',
+        });
         const names = await wrapper.locator('input:not([type="hidden"]), select, textarea')
           .evaluateAll((nodes) => nodes.filter((node) => node.getClientRects().length)
             .map((node) => node.name));

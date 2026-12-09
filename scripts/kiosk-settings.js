@@ -22,12 +22,12 @@ export function saveMarketoEvent(storage, value) {
 
 export function loadLeadCapture(storage, fallback = 'none') {
   const value = storage.getItem(LEAD_CAPTURE_KEY) ?? fallback;
-  if (!['none', 'marketo'].includes(value)) throw new Error('Saved lead capture setting is invalid. Choose None or Marketo in booth settings.');
+  if (!['none', 'marketo', 'list'].includes(value)) throw new Error('Saved lead capture setting is invalid. Choose None, Marketo or Attendee list in booth settings.');
   return value;
 }
 
 export function saveLeadCapture(storage, value) {
-  if (!['none', 'marketo'].includes(value)) throw new Error('Choose None or Marketo for lead capture.');
+  if (!['none', 'marketo', 'list'].includes(value)) throw new Error('Choose None, Marketo or Attendee list for lead capture.');
   storage.setItem(LEAD_CAPTURE_KEY, value);
 }
 

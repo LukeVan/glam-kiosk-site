@@ -77,8 +77,10 @@ async function startKiosk(block, authoredMode) {
       || (config.mode === 'demo' ? createOfflineDemoAPI() : createAPI(config));
     if (api.source === 'azure') boothSettings = api.settings();
     const defaultIntake = boothSettings?.formType || (config.intakeEnabled ? 'marketo' : 'none');
-    config.intakeEnabled = loadLeadCapture(window.localStorage, defaultIntake) === 'marketo';
-    if (config.intakeEnabled) marketoEvent = loadMarketoEvent(window.localStorage);
+    const capture = loadLeadCapture(window.localStorage, defaultIntake);
+    config.intakeEnabled = capture !== 'none';
+    config.leadList = capture === 'list';
+    if (capture === 'marketo') marketoEvent = loadMarketoEvent(window.localStorage);
     appearance = loadAppearance(window.localStorage, boothSettings?.appearance || 'dark');
     graphView = loadGraphView(window.localStorage);
   } catch (error) {
@@ -664,7 +666,42 @@ async function startKiosk(block, authoredMode) {
       intakeStatus = element('p', text().intakeLoading, 'kiosk-intake-note');
       intakeStatus.setAttribute('role', 'status');
       content.append(wrapper, intakeStatus);
-      if (!marketoEvent) {
+      if (config.leadList) {
+        import('./lead-form.js').then(({ default: mountLeadForm }) => {
+          if (signal.aborted) return;
+          marketo = mountLeadForm(wrapper, {
+            eventId: api.eventId,
+            signal,
+            language: state.language,
+            consent: () => checkbox.checked,
+            onSubmitting: () => {
+              submitting = true;
+              print.disabled = true;
+              checkbox.disabled = true;
+              intakeStatus.setAttribute('role', 'status');
+              intakeStatus.textContent = text().leadSaving;
+            },
+            onSuccess: (values) => {
+              move('portraits', { name: `${values.FirstName} ${values.LastName}`.trim().slice(0, 80) });
+            },
+            onFailure: (reason) => {
+              submitting = false;
+              checkbox.disabled = false;
+              print.disabled = !checkbox.checked;
+              intakeStatus.textContent = text()[{ invalid: 'leadInvalid', unconfigured: 'leadUnconfigured' }[reason] || 'leadFailed'];
+              intakeStatus.setAttribute('role', 'alert');
+            },
+          });
+          wrapper.removeAttribute('aria-busy');
+          intakeStatus.textContent = '';
+          print.disabled = !checkbox.checked;
+        }).catch(() => {
+          if (signal.aborted) return;
+          wrapper.removeAttribute('aria-busy');
+          intakeStatus.textContent = text().leadFailed;
+          intakeStatus.setAttribute('role', 'alert');
+        });
+      } else if (!marketoEvent) {
         wrapper.removeAttribute('aria-busy');
         intakeStatus.textContent = text().intakeEventMissing;
         intakeStatus.setAttribute('role', 'alert');

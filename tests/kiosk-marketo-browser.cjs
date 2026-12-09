@@ -6,14 +6,14 @@ const grantTestAccess = require('./kiosk-test-access.cjs');
 const addTestFixture = require('./kiosk-test-fixture.cjs');
 
 const mockLibrary = `
-window.__marketo = { submissions: 0, forms: [], options: null };
+window.__marketo = { submissions: 0, forms: [], loads: [] };
 window.MktoForms2 = {
-  setOptions(value) { window.__marketo.options = value; },
-  processForm(spec, done) {
-    const element = document.getElementById('mktoForm_' + spec.Id);
+  loadForm(host, munchkin, id, done) {
+    window.__marketo.loads.push({ host, munchkin, id });
+    const element = document.getElementById('mktoForm_' + id);
     let validate = () => {}, submit = () => {}, success = () => {}, allowed = true;
     const instance = {
-      spec,
+      loadedId: id,
       addHiddenFields(values) {
         Object.entries(values).forEach(([name, value]) => {
           let field = element.querySelector('[name="' + name + '"]');
@@ -49,6 +49,7 @@ window.MktoForms2 = {
       },
       succeed() { return success(this.vals()); },
     };
+    instance.render();
     window.__marketo.forms.push(instance);
     done(instance);
   },
@@ -62,26 +63,14 @@ window.MktoForms2 = {
     await addTestFixture(context, 'http://localhost:3017');
     const requests = [];
     let failProgram = false;
-    await context.route('https://engage.adobe.com/**', (route) => {
+    await context.route('https://601-unb-084.mktoweb.com/**', (route) => {
       const request = route.request();
       const url = new URL(request.url());
       requests.push({ method: request.method(), pathname: url.pathname });
       assert.equal(request.method(), 'GET', 'Never submit real leads');
       if (url.pathname === '/js/forms2/js/forms2.min.js') {
+        if (failProgram) return route.abort();
         return route.fulfill({ contentType: 'application/javascript', body: mockLibrary });
-      }
-      if (url.pathname === '/index.php/form/getForm') {
-        const id = Number(url.searchParams.get('form'));
-        if (failProgram && id === 4040) return route.abort();
-        const callback = url.searchParams.get('callback');
-        return route.fulfill({
-          contentType: 'application/javascript',
-          body: `${callback}(${JSON.stringify({
-            Id: id,
-            rows: [[{ Name: 'mktoFormsJobTitle', IsRequired: true }, { Name: 'Email', IsRequired: true }]],
-            ProcessOptions: { knownLead: { template: 'prefill' } },
-          })});`,
-        });
       }
       return route.abort();
     });
@@ -118,29 +107,24 @@ window.MktoForms2 = {
     for (const name of ['FirstName', 'LastName', 'Email', 'Company']) {
       assert.equal(await wrapper.locator(`[name="${name}"]`).inputValue(), '', `${name} prefill cleared`);
     }
-    assert.equal(await wrapper.locator('[name="Country"]').inputValue(), 'United States');
-    assert.equal(await wrapper.locator('[name="Phone"]').isVisible(), false);
-    assert.equal(await wrapper.locator('[name="Phone"]').getAttribute('required'), null);
+    assert.equal(await wrapper.locator('[name="Phone"]').isVisible(), true, 'Unknown form fields are not hidden');
     const first = await page.evaluate(() => ({
-      spec: window.__marketo.forms[0].spec,
+      loads: window.__marketo.loads,
       values: window.__marketo.forms[0].vals(),
-      pref: window.mcz_marketoForm_pref,
     }));
-    assert.equal(first.spec.Id, 4040);
-    assert.equal(first.spec.Vid, 4040);
-    assert.equal(first.spec.action, 'https://engage.adobe.com/index.php/leadCapture/save2');
-    assert.equal(first.spec.ProcessOptions.knownLead.template, '');
-    assert.equal(first.spec.rows[0][0].IsRequired, false);
-    assert.equal(first.spec.rows[0][1].IsRequired, true);
-    assert.equal(first.values.pmOnsiteCampaignId, 'SK261214');
-    assert.equal(first.values.pmRetouchCampaignId, 'LORNR');
-    assert.equal(first.pref.program.poi, 'LOREAL');
-    assert.equal(first.pref.form.template, 'form_4040');
+    assert.deepEqual(first.loads, [{ host: 'https://601-UNB-084.mktoweb.com', munchkin: '601-UNB-084', id: 1004 }]);
+    assert.equal(first.values.mktoOnsiteCampaignId, 'SK261214');
+    assert.equal(first.values.mktoRetouchCampaignId, 'LORNR');
+    assert.equal(first.values.mktoProductionCampaignId, undefined, 'No guessed production campaign');
+    for (const name of ['mktoOKtoEmail', 'mktoOKtoMail', 'mktoOKtoCall', 'mktoConsentNotice', 'mktoConsentURL']) {
+      assert.equal(first.values[name], undefined, `${name} must not be set by the kiosk`);
+    }
+    assert.equal(await page.evaluate(() => window.mcz_marketoForm_pref), undefined);
     const button = page.getByRole('button', { name: 'Submit', exact: true });
     assert.equal(await button.isDisabled(), true);
     for (const [name, value] of Object.entries({
       FirstName: 'Test', LastName: 'Visitor', Email: 'test@example.invalid',
-      Company: 'Example', Country: 'Canada',
+      Company: 'Example',
     })) await wrapper.locator(`[name="${name}"]`).fill(value);
     await wrapper.locator('[name="Email"]').press('Enter');
     assert.equal(await page.evaluate(() => window.__marketo.submissions), 0, 'Enter must not bypass consent');
@@ -204,15 +188,15 @@ window.MktoForms2 = {
     await page.reload();
     await page.waitForFunction(() => !document.querySelector('.kiosk-marketo-form')?.hasAttribute('aria-busy')
       && !!document.querySelector('.kiosk-marketo-form [name="FirstName"]'));
-    assert.equal(await page.evaluate(() => window.__marketo.forms[0].vals().pmOnsiteCampaignId), 'SK261214');
-    assert.equal(await page.evaluate(() => window.__marketo.forms[0].vals().pmRetouchCampaignId), 'LORNR');
+    assert.equal(await page.evaluate(() => window.__marketo.forms[0].vals().mktoOnsiteCampaignId), 'SK261214');
+    assert.equal(await page.evaluate(() => window.__marketo.forms[0].vals().mktoRetouchCampaignId), 'LORNR');
     await page.goto('http://localhost:3017/drafts/kiosk-settings.html');
     await marketoEvent.selectOption('NR270110');
     await page.goto('http://localhost:3017/drafts/attendee-kiosk.html');
     await page.waitForFunction(() => !document.querySelector('.kiosk-marketo-form')?.hasAttribute('aria-busy')
       && !!document.querySelector('.kiosk-marketo-form [name="FirstName"]'));
-    assert.equal(await page.evaluate(() => window.__marketo.forms[0].vals().pmOnsiteCampaignId), 'NR270110');
-    assert.equal(await page.evaluate(() => window.__marketo.forms[0].vals().pmRetouchCampaignId), 'LORNR');
+    assert.equal(await page.evaluate(() => window.__marketo.forms[0].vals().mktoOnsiteCampaignId), 'NR270110');
+    assert.equal(await page.evaluate(() => window.__marketo.forms[0].vals().mktoRetouchCampaignId), 'LORNR');
     const settingsPage = await context.newPage();
     await settingsPage.goto('http://localhost:3017/drafts/kiosk-settings.html');
     assert.equal(await settingsPage.getByLabel('Marketo event ID').inputValue(), 'NR270110');
@@ -230,7 +214,7 @@ window.MktoForms2 = {
     await settingsPage.close();
     assert(requests.every((request) => request.method === 'GET'));
     assert.deepEqual(errors, []);
-    console.log('Marketo: independent setting, offline opt-in/out, mocked base/program attribution, no prefill leakage, consent, confirmed success, name continuity, reset isolation and unavailable form passed.');
+    console.log('Marketo: independent setting, offline opt-in/out, mocked direct form 1004 attribution, no prefill leakage, consent, confirmed success, name continuity, reset isolation and unavailable form passed.');
     await context.close();
   } finally { await browser.close(); }
 })().catch((error) => { console.error(error); process.exit(1); });
