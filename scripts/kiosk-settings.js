@@ -118,7 +118,7 @@ export function validateSettings(value) {
     || SYSTEM_PREFIXES.has(value.eventId)
     || value.activationProfile !== 'max'
     || (value.appearance !== undefined && !['light', 'dark'].includes(value.appearance))
-    || !['none', 'marketo'].includes(value.formType)
+    || !['none', 'marketo', 'list'].includes(value.formType)
     || (value.printScope !== undefined && !['selected', 'all'].includes(value.printScope))
     || (value.showFinalQR !== undefined && typeof value.showFinalQR !== 'boolean')
     || (value.showCompletedPortraits !== undefined
