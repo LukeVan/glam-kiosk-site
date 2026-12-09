@@ -72,3 +72,54 @@ export async function saveLead({
   }
   throw new Error('lead_upload_failed');
 }
+
+export async function readLeads(credentials, eventId, {
+  fetcher = fetch, parseXML = (xml) => new DOMParser().parseFromString(xml, 'application/xml'),
+} = {}) {
+  if (!eventId || /[/\\]/.test(eventId)) throw new Error('lead_invalid');
+  const prefix = `${eventId}/leads/`;
+  const names = [];
+  let marker = '';
+  do {
+    const url = new URL(credentials.read);
+    url.searchParams.set('restype', 'container');
+    url.searchParams.set('comp', 'list');
+    url.searchParams.set('prefix', prefix);
+    url.searchParams.set('maxresults', '500');
+    if (marker) url.searchParams.set('marker', marker);
+    // Azure continuation markers require serial listing.
+    // eslint-disable-next-line no-await-in-loop
+    const response = await telemetryFetch(url.href, { maxBytes: 1048576 }, fetcher);
+    if (!response.ok) throw new Error('leads_listing_failed');
+    // eslint-disable-next-line no-await-in-loop
+    const doc = parseXML(await response.text());
+    names.push(...[...doc.querySelectorAll('Blobs > Blob > Name')].map((entry) => entry.textContent));
+    marker = doc.querySelector('NextMarker')?.textContent || '';
+  } while (marker);
+  const leads = [];
+  const valid = names.filter((name) => /^[^/]+\/leads\/[a-f0-9-]{36}\.json$/.test(name));
+  for (let index = 0; index < valid.length; index += 4) {
+    // eslint-disable-next-line no-await-in-loop
+    const batch = await Promise.all(valid.slice(index, index + 4).map(async (name) => {
+      try {
+        const response = await telemetryFetch(telemetryURL(credentials.read, name), {}, fetcher);
+        if (!response.ok) throw new Error('read');
+        const saved = await response.json();
+        validateLead(saved);
+        return saved;
+      } catch { return null; }
+    }));
+    leads.push(...batch.filter(Boolean));
+  }
+  const failed = valid.length - leads.length;
+  leads.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+  return { leads, failed, listed: names.length };
+}
+
+export function leadsCSV(leads) {
+  const quote = (value) => `"${String(value ?? '').replace(/^[=+@-]/, "'$&").replaceAll('"', '""')}"`;
+  const rows = leads.map((lead) => [lead.createdAt, lead.firstName, lead.lastName, lead.email,
+    lead.country, lead.language, lead.stationId, lead.id]);
+  return [['createdAt', 'firstName', 'lastName', 'email', 'country', 'language', 'stationId', 'id'], ...rows]
+    .map((row) => row.map(quote).join(',')).join('\r\n');
+}

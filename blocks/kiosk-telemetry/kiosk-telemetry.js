@@ -1,4 +1,5 @@
 import { SETTINGS_KEY } from '../../scripts/kiosk-settings.js';
+import { readLeads, leadsCSV } from '../../scripts/kiosk-leads.js';
 import { telemetryCredentials, telemetryPreferences } from '../../scripts/kiosk-telemetry-config.js';
 import {
   filterJourneys, summarizeJourneys, readTelemetryReport, journeyCSV, eventDay,
@@ -150,9 +151,11 @@ export default function decorate(block) {
   const csv = node('button', 'Export filtered CSV');
   csv.type = 'button';
   csv.disabled = true;
+  const leadsButton = node('button', 'Download attendee list CSV');
+  leadsButton.type = 'button';
   refresh.className = 'telemetry-primary';
   const actions = node('div', '', 'telemetry-actions');
-  actions.append(refresh, apply, csv);
+  actions.append(refresh, apply, csv, leadsButton);
   form.append(actions);
   const status = node('p', 'No report loaded. Choose filters, then refresh.', 'telemetry-status');
   status.setAttribute('role', 'status');
@@ -347,6 +350,28 @@ export default function decorate(block) {
     link.download = 'max-journey-report.csv';
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+  leadsButton.addEventListener('click', async () => {
+    leadsButton.disabled = true;
+    status.dataset.state = 'loading';
+    status.textContent = 'Reading attendee list…';
+    try {
+      const booth = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
+      const credentials = telemetryCredentials(booth);
+      if (credentials.status !== 'ready') throw new Error('not_ready');
+      const { leads, failed } = await readLeads(credentials, booth.eventId);
+      const url = URL.createObjectURL(new Blob([leadsCSV(leads)], { type: 'text/csv;charset=utf-8' }));
+      const link = node('a');
+      link.href = url;
+      link.download = `max-attendee-list-${booth.eventId}.csv`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      status.dataset.state = failed ? 'error' : 'ready';
+      status.textContent = `Attendee list: ${leads.length} saved${failed ? `; ${failed} could not be read, so this list is incomplete` : ''}.`;
+    } catch {
+      status.dataset.state = 'error';
+      status.textContent = 'Attendee list could not load. Check telemetry access and CORS in booth settings.';
+    } finally { leadsButton.disabled = false; }
   });
   try {
     const prefs = telemetryPreferences(localStorage);

@@ -59,3 +59,21 @@ await assert.rejects(saveLead({
   eventId: 'Event', id, lead, storage: storage(settings), fetcher: async () => new Response('', { status: 500 }),
 }), /lead_upload_failed/);
 console.log('Lead list: validation, credential gating, create-only PUT, idempotent retry and failures passed.');
+
+const { readLeads, leadsCSV } = await import('../scripts/kiosk-leads.js');
+const stored = { version: 1, id, eventId: 'Event', stationId: null, language: 'en', createdAt: '2026-01-01T00:00:00Z', firstName: 'Ada', lastName: 'Lovelace', email: '=x@example.invalid', country: 'GB' };
+const fake = async (url) => {
+  if (url.includes('comp=list')) {
+    return new Response(`<EnumerationResults><Blobs><Blob><Name>Event/leads/${id}.json</Name></Blob><Blob><Name>Event/telemetry/x.json</Name></Blob></Blobs><NextMarker/></EnumerationResults>`);
+  }
+  return new Response(JSON.stringify(stored));
+};
+const parseXML = (xml) => ({
+  querySelectorAll: () => [...xml.matchAll(/<Name>(.*?)<\/Name>/g)].map((m) => ({ textContent: m[1] })),
+  querySelector: () => ({ textContent: '' }),
+});
+const read = await readLeads(leadsCreds(), 'Event', { fetcher: fake, parseXML });
+assert.equal(read.leads.length, 1);
+assert.match(leadsCSV(read.leads), /"'=x@example.invalid"/);
+console.log('Lead list: listing and CSV export passed.');
+function leadsCreds() { return leadCredentials(storage(settings), 'Event'); }

@@ -704,8 +704,10 @@ lead is one create-only blob, `<eventId>/leads/<uuid>.json`, in the
 `meow-glam-telemetry` container:
 `{version, id, eventId, stationId, language, createdAt, firstName, lastName, email, country}`.
 Retries reuse the UUID, so they cannot duplicate. To collect the list at event
-end, list the `<eventId>/leads/` prefix with the read SAS and read each blob.
-The telemetry dashboard ignores this prefix. This stores attendee personal data,
+end, use **Download attendee list CSV** on the telemetry dashboard (needs the
+read SAS and GET/list CORS for the page origin; columns createdAt, firstName,
+lastName, email, country, language, stationId, id), or list the
+`<eventId>/leads/` prefix manually. Dashboard stats ignore this prefix. This stores attendee personal data,
 so the owner must confirm consent wording and retention. Covered by
 `node tests/kiosk-leads.mjs` (no browser test of the form UI yet).
 
