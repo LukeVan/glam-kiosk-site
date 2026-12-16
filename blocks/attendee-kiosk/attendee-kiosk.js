@@ -688,7 +688,8 @@ async function startKiosk(block, authoredMode) {
               submitting = false;
               checkbox.disabled = false;
               print.disabled = !checkbox.checked;
-              intakeStatus.textContent = text()[{ invalid: 'leadInvalid', unconfigured: 'leadUnconfigured' }[reason] || 'leadFailed'];
+              intakeStatus.textContent = text()[(reason.startsWith('unconfigured') ? 'leadUnconfigured' : { invalid: 'leadInvalid' }[reason] || 'leadFailed')]
+                + (reason.startsWith('unconfigured:') ? ` (${reason.slice(13)})` : '');
               intakeStatus.setAttribute('role', 'alert');
             },
           });

@@ -8,9 +8,12 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function leadCredentials(storage, eventId) {
   let settings;
-  try { settings = JSON.parse(storage.getItem(SETTINGS_KEY) || 'null'); } catch { return null; }
+  try { settings = JSON.parse(storage.getItem(SETTINGS_KEY) || 'null'); } catch { return { problem: 'settings' }; }
+  if (!settings) return { problem: 'settings' };
+  if (!eventId || settings.eventId !== eventId) return { problem: 'event' };
   const credentials = telemetryCredentials(settings);
-  if (!eventId || settings?.eventId !== eventId || credentials.status !== 'ready') return null;
+  if (credentials.status === 'unconfigured') return { problem: 'missing' };
+  if (credentials.status !== 'ready') return { problem: 'invalid' };
   return credentials;
 }
 
@@ -36,7 +39,7 @@ export async function saveLead({
 }) {
   if (!/^[a-f0-9-]{36}$/.test(id)) throw new Error('lead_invalid');
   const credentials = leadCredentials(storage, eventId);
-  if (!credentials) throw new Error('lead_unconfigured');
+  if (credentials.problem) throw new Error(`lead_unconfigured:${credentials.problem}`);
   let stationId = null;
   try {
     stationId = telemetryPreferences(storage)?.stationId || null;

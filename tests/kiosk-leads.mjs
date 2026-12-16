@@ -20,9 +20,9 @@ assert.equal(validateLead(lead).firstName, 'Ada');
 for (const bad of [{ ...lead, email: 'nope' }, { ...lead, country: '1' }, { ...lead, firstName: '' }]) {
   assert.throws(() => validateLead(bad), /lead_invalid/);
 }
-assert.equal(leadCredentials(storage(null), 'Event'), null);
-assert.equal(leadCredentials(storage(settings), 'Other'), null);
-assert.equal(leadCredentials(storage(settings), undefined), null);
+assert.equal(leadCredentials(storage(null), 'Event').problem, 'settings');
+assert.equal(leadCredentials(storage(settings), 'Other').problem, 'event');
+assert.equal(leadCredentials(storage(settings), undefined).problem, 'event');
 assert.equal(leadCredentials(storage(settings), 'Event').status, 'ready');
 
 await assert.rejects(saveLead({

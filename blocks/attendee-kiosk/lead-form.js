@@ -78,7 +78,7 @@ export default function mountLeadForm(container, {
       if (!signal.aborted) onSuccess({ FirstName: lead.firstName, LastName: lead.lastName });
     } catch (error) {
       sending = false;
-      if (!signal.aborted) onFailure(error.message === 'lead_unconfigured' ? 'unconfigured' : 'failed');
+      if (!signal.aborted) onFailure(error.message.startsWith('lead_unconfigured') ? error.message.replace('lead_', '') : 'failed');
     }
   });
   return {
