@@ -176,7 +176,7 @@ export function clearSettings(storage) {
 }
 
 export async function listBlobs(containerSAS, {
-  fetcher = fetch, signal, prefix,
+  fetcher = fetch, signal, prefix, delimiter,
   parseXML = (xml) => new DOMParser().parseFromString(xml, 'application/xml'),
 } = {}) {
   const { url } = parseContainerSAS(containerSAS);
@@ -192,6 +192,7 @@ export async function listBlobs(containerSAS, {
     requestURL.searchParams.set('comp', 'list');
     requestURL.searchParams.set('maxresults', '5000');
     if (prefix) requestURL.searchParams.set('prefix', prefix);
+    if (delimiter) requestURL.searchParams.set('delimiter', delimiter);
     if (marker) requestURL.searchParams.set('marker', marker);
     const controller = new AbortController();
     const abort = () => controller.abort();
@@ -234,6 +235,13 @@ export async function listBlobs(containerSAS, {
       || !doc.querySelector('Blobs') || !doc.querySelector('NextMarker')) {
       throw new Error('Azure returned an invalid container listing.');
     }
+    doc.querySelectorAll('Blobs > BlobPrefix').forEach((entry) => {
+      const name = entry.querySelector('Name')?.textContent;
+      if (!name || (prefix && !name.startsWith(prefix))) {
+        throw new Error('Azure returned a blob outside the requested scope.');
+      }
+      blobs.push({ name });
+    });
     doc.querySelectorAll('Blobs > Blob').forEach((blob) => {
       const name = blob.querySelector('Name')?.textContent;
       if (!name || (prefix && !name.startsWith(prefix))) {
@@ -252,7 +260,8 @@ export async function listBlobs(containerSAS, {
 }
 
 export async function listEvents(containerSAS, options) {
-  const blobs = await listBlobs(containerSAS, options);
+  // The delimiter returns top-level folders only instead of every blob.
+  const blobs = await listBlobs(containerSAS, { ...options, delimiter: '/' });
   const events = new Set();
   blobs.forEach(({ name }) => {
     if (!name.includes('/')) return;
